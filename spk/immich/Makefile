@@ -1,6 +1,6 @@
 SPK_NAME = immich
-SPK_VERS = 3.4.3
-SPK_REV = 13
+SPK_VERS = 4.0.1
+SPK_REV = 14
 SPK_ICON = src/immich.png
 
 DEPENDS = cross/immich cross/immich-geodata
@@ -11,7 +11,7 @@ REQUIRED_MIN_DSM = 7.2
 MAINTAINER = SynoCommunity
 DISPLAY_NAME = Immich
 DESCRIPTION = Self-hosted photo and video backup solution.
-CHANGELOG = "Update Immich to v3.4.3."
+CHANGELOG = "Update Immich to v4.0.1 (self-built, untested). Backup before upgrading."
 HOMEPAGE = https://immich.app
 LICENSE = AGPL-3.0
 
@@ -32,7 +32,7 @@ SPK_COMMANDS = bin/immich-admin
 
 # immich-model is a git-only dependency (see machine-learning/uv.lock);
 # the wheel is prebuilt here (pinned rev) so no git binary is needed on DSM.
-IMMICH_MODEL_REV = a1eeff2c2118d76067efecf4cc4630998eac519a
+IMMICH_MODEL_REV = 0de5234e6cc35ebc24edf6251e151df784559cb9
 
 include ../../mk/spksrc.spk.mk
 

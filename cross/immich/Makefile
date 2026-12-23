@@ -1,13 +1,15 @@
 PKG_NAME = immich
-PKG_VERS = 3.4.3
+PKG_VERS = 4.0.1
 PKG_EXT = tar.gz
 PKG_DIST_NAME = v$(PKG_VERS).$(PKG_EXT)
 PKG_DIST_SITE = https://github.com/immich-app/immich/archive/refs/tags
 PKG_DIST_FILE = $(PKG_NAME)-$(PKG_VERS).$(PKG_EXT)
 PKG_DIR = $(PKG_NAME)-$(PKG_VERS)
 
-# Immich's .nvmrc targets Node 24, but the Synology runtime is Node.js_v22.
-# Build with Node 22 and let Corepack select Immich's pinned pnpm version.
+# Immich v4 .nvmrc targets Node 26.15.1, but the Synology runtime is Node.js_v22
+# and spksrc has no nodejs-24/26 native package. Build with Node 22 (pnpm 12
+# supports Node 22; no engines.node floor above 22 found in v4.0.1) and let
+# Corepack select Immich's pinned pnpm version. Runtime on Node 22 is untested.
 BUILD_DEPENDS = native/nodejs-22 native/extism-js native/binaryen
 
 DEPENDS = cross/libvips

@@ -289,6 +289,13 @@ service_restore ()
 
 service_postupgrade ()
 {
+    # The SynoCommunity PostgreSQL package ships pgvector, not VectorChord.
+    # Pin the extension explicitly so v4 auto-detection (which prefers
+    # vchord when available) cannot switch away from the existing indexes.
+    if [ -f "${IMMICH_CONF}" ] && ! grep -q '^DB_VECTOR_EXTENSION=' "${IMMICH_CONF}"; then
+        echo 'DB_VECTOR_EXTENSION=pgvector' >> "${IMMICH_CONF}"
+    fi
+
     if [ ! -f "${IMMICH_CONF}" ]; then
         DB_PASSWORD=""
         [ -f "${SYNOPKG_PKGVAR}/db_password" ] && DB_PASSWORD="$(cat "${SYNOPKG_PKGVAR}/db_password")"
