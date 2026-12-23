@@ -11,7 +11,7 @@ REQUIRED_MIN_DSM = 7.2
 MAINTAINER = SynoCommunity
 DISPLAY_NAME = Immich
 DESCRIPTION = Self-hosted photo and video backup solution.
-CHANGELOG = "Update Immich to v4.0.1 (self-built, untested). Backup before upgrading."
+CHANGELOG = "Update Immich to v4.0.1 (self-built x64, untested). Backup before upgrading."
 HOMEPAGE = https://immich.app
 LICENSE = AGPL-3.0
 
