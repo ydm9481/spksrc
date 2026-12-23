@@ -9,8 +9,9 @@ PKG_DIR = $(PKG_NAME)-$(PKG_VERS)
 # Immich v4 .nvmrc targets Node 26.15.1, but the Synology runtime is Node.js_v22
 # and spksrc has no nodejs-24/26 native package. Build with Node 22 (pnpm 12
 # supports Node 22; no engines.node floor above 22 found in v4.0.1) and let
-# Corepack select Immich's pinned pnpm version. Runtime on Node 22 is untested.
-BUILD_DEPENDS = native/nodejs-22 native/extism-js native/binaryen
+# pnpm 12 (native binary) cannot be run by Node 22's Corepack (it looks for
+# bin/pnpm.cjs), so install the pinned pnpm with npm instead. Runtime untested.
+BUILD_DEPENDS = native/nodejs-22 native/extism-js native/binaryen native/nasm
 
 DEPENDS = cross/libvips
 
@@ -23,7 +24,7 @@ LICENSE  = AGPL-3.0
 
 INSTALL_TARGET = immich_install
 POST_INSTALL_TARGET = immich_post_install
-ENV += PATH=$(WORK_DIR)/../../../native/nodejs-22/work-native/node/bin:$(WORK_DIR)/../../../native/extism-js/work-native/install/usr/local/bin:$(WORK_DIR)/../../../native/binaryen/work-native/install/usr/local/bin:$$PATH
+ENV += PATH=$(WORK_DIR)/../../../native/nodejs-22/work-native/node/bin:$(WORK_DIR)/../../../native/extism-js/work-native/install/usr/local/bin:$(WORK_DIR)/../../../native/binaryen/work-native/install/usr/local/bin:$(WORK_DIR)/../../../native/nasm/work-native/install/usr/local/bin:$$PATH
 ENV += COREPACK_ENABLE_AUTO_PIN=0
 ENV += COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
@@ -38,7 +39,8 @@ endif
 
 .PHONY: immich_install
 immich_install:
-	$(RUN) corepack enable
+	# Node 22 Corepack cannot run pnpm 12; install pinned pnpm via npm
+	$(RUN) npm install -g pnpm@12.26.0
 
 	# ------------------------------------------------------------
 	# 1. Disable prepare scripts, save ML subproject
@@ -59,6 +61,8 @@ immich_install:
 	$(RUN) pnpm --filter @immich/plugin-sdk run build
 	$(RUN) pnpm --filter @immich/plugin-core run build
 	$(RUN) pnpm --filter @immich/cli run build
+	# v4 server depends on @immich/native-core (Rust napi module, needs nasm)
+	$(RUN) pnpm --filter @immich/native-core exec napi build --platform --release --esm --no-const-enum -o dist $(if $(RUST_TARGET),--target $(RUST_TARGET),)
 	$(RUN) pnpm --filter immich run build
 	$(RUN) pnpm --filter immich-web run build
 
@@ -162,7 +166,7 @@ immich_post_install:
 	  $(MSG) "Warning: sharp-linux-$(NODE_ARCH).node not found, skipping RPATH fix" >&2; \
 	fi
 	@$(MSG) "Removing build-time and wrong-arch native binaries"
-	find $(STAGING_INSTALL_PREFIX)/share/immich/node_modules/.pnpm -name "*.node" ! -name "sharp-linux-$(NODE_ARCH)*.node" ! -path "*bcrypt*" -delete 2>/dev/null || true; \
+	find $(STAGING_INSTALL_PREFIX)/share/immich/node_modules/.pnpm -name "*.node" ! -name "sharp-linux-$(NODE_ARCH)*.node" ! -name "*native-core*" ! -path "*bcrypt*" -delete 2>/dev/null || true; \
 	find $(STAGING_INSTALL_PREFIX)/share/immich/node_modules/.pnpm -path "*bcrypt*" -name "*.node" ! -path "*linux-$(NODE_ARCH)*" -delete 2>/dev/null || true
 	@$(MSG) "Removing dev-only packages from node_modules"
 	bash -c 'for pkg in typescript eslint @typescript-eslint @swc @esbuild @rolldown vitest jsdom; do \
