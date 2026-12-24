@@ -176,10 +176,22 @@ immich_post_install:
 	else \
 	  $(MSG) "Warning: sharp-linux-$(NODE_ARCH).node not found, skipping RPATH fix" >&2; \
 	fi
-	@$(MSG) "Removing build-time and wrong-arch native binaries"
-	find $(STAGING_INSTALL_PREFIX)/share/immich/node_modules/.pnpm -name "*.node" ! -name "sharp-linux-$(NODE_ARCH)*.node" ! -name "*native-core*" ! -path "*bcrypt*" -delete 2>/dev/null || true; \
-	find $(STAGING_INSTALL_PREFIX)/share/immich/node_modules/.pnpm -path "*bcrypt*" -name "*.node" ! -path "*linux-$(NODE_ARCH)*" -delete 2>/dev/null || true
-	@test -n "$$(find $(STAGING_INSTALL_PREFIX)/share/immich/node_modules -name '*native-core*.node' -print -quit)" || { echo "ERROR: native-core .node missing from staging after cleanup" >&2; exit 1; }
+	@$(MSG) "Removing wrong-arch native binaries (keep all target-arch bindings)"
+	# v4 ships several napi bindings (@immich/native-core, @immich/walkrs,
+	# bcrypt, ...). The old blanket cleanup deleted every .node except
+	# sharp/native-core/bcrypt, which stripped walkrs and killed startup
+	# with "Cannot find native binding" (seen in 4.0.1-16). Only remove
+	# bindings for other platforms/architectures now.
+	bash -c 'if [ "$(NODE_ARCH)" = "x64" ]; then other=arm64; else other=x64; fi; \
+		find $(STAGING_INSTALL_PREFIX)/share/immich/node_modules -name "*.node" \( \
+			-name "*linux-$$other*" -o -path "*/linux/$$other/*" \
+			-o -name "*darwin*" -o -name "*win32*" -o -name "*musl*" \
+			-o -name "*freebsd*" \) -delete 2>/dev/null || true'
+	@for pat in '*native-core*.node' '*walkrs*.node' '*bcrypt*.node'; do \
+		test -n "$$(find $(STAGING_INSTALL_PREFIX)/share/immich/node_modules -name "$$pat" -print -quit)" || { echo "ERROR: $$pat missing from staging after cleanup" >&2; exit 1; }; \
+	done
+	@$(MSG) "Native bindings shipped:"
+	@find $(STAGING_INSTALL_PREFIX)/share/immich/node_modules -name '*.node' | sort
 	@$(MSG) "Point native-core RPATH at bundled libvips and verify symbols"
 	# @immich/native-core links libvips >= 8.19 (vips_unlimited_set,
 	# vips_image_get_gainmap); with libvips 8.18 the loader dies at startup

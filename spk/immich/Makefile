@@ -1,6 +1,6 @@
 SPK_NAME = immich
 SPK_VERS = 4.0.1
-SPK_REV = 16
+SPK_REV = 17
 SPK_ICON = src/immich.png
 
 DEPENDS = cross/immich cross/immich-geodata
@@ -11,7 +11,7 @@ REQUIRED_MIN_DSM = 7.2
 MAINTAINER = SynoCommunity
 DISPLAY_NAME = Immich
 DESCRIPTION = Self-hosted photo and video backup solution.
-CHANGELOG = "Bundle libvips 8.19 for @immich/native-core (needs vips_unlimited_set); fixes startup failure (self-built, untested). Backup before upgrading."
+CHANGELOG = "Keep @immich/walkrs and other native bindings (were stripped in cleanup); libvips 8.19 included (self-built, untested). Backup before upgrading."
 HOMEPAGE = https://immich.app
 LICENSE = AGPL-3.0
 
