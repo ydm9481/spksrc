@@ -74,6 +74,17 @@ immich_install:
 	# pnpm bookkeeping is not used at runtime and carries build timestamps
 	$(RUN) rm -f immich-deploy/node_modules/.modules.yaml immich-deploy/node_modules/.pnpm-workspace-state-v1.json
 
+	# @immich/native-core: the napi .node binding must sit next to dist/index.js
+	# in the deployed copy, otherwise the microservices worker dies at startup
+	# with "Cannot find native binding" (seen in 4.0.1-14). pnpm deploy does not
+	# reliably carry it, so copy it explicitly and fail the build if absent.
+	$(RUN) bash -c 'src=$$(ls native/crates/native_core_node/dist/*.node native/crates/native_core_node/*.node 2>/dev/null | head -1); \
+		test -n "$$src" || { echo "ERROR: native-core .node was not built"; ls -la native/crates/native_core_node/dist/ 2>/dev/null; exit 1; }; \
+		dst=$$(find immich-deploy/node_modules/.pnpm -path "*@immich/native-core/dist" -type d | head -1); \
+		test -n "$$dst" || { echo "ERROR: @immich/native-core/dist not found in deploy output"; exit 1; }; \
+		cp -a "$$src" "$$dst/"; echo "native-core binding: $$src -> $$dst/"; ls -la "$$dst"; \
+		readelf -V "$$dst/$$(basename $$src)" 2>/dev/null | grep -o "GLIBC_[0-9.]*" | sort -Vu | tail -1 || true'
+
 	# ------------------------------------------------------------
 	# 5. Add web build to deploy dir
 	# ------------------------------------------------------------
@@ -168,6 +179,7 @@ immich_post_install:
 	@$(MSG) "Removing build-time and wrong-arch native binaries"
 	find $(STAGING_INSTALL_PREFIX)/share/immich/node_modules/.pnpm -name "*.node" ! -name "sharp-linux-$(NODE_ARCH)*.node" ! -name "*native-core*" ! -path "*bcrypt*" -delete 2>/dev/null || true; \
 	find $(STAGING_INSTALL_PREFIX)/share/immich/node_modules/.pnpm -path "*bcrypt*" -name "*.node" ! -path "*linux-$(NODE_ARCH)*" -delete 2>/dev/null || true
+	@test -n "$$(find $(STAGING_INSTALL_PREFIX)/share/immich/node_modules -name '*native-core*.node' -print -quit)" || { echo "ERROR: native-core .node missing from staging after cleanup" >&2; exit 1; }
 	@$(MSG) "Removing dev-only packages from node_modules"
 	bash -c 'for pkg in typescript eslint @typescript-eslint @swc @esbuild @rolldown vitest jsdom; do \
 		case $$pkg in @*) d=".pnpm/$${pkg#@}"; d="$${d/\//+}@*"; rm -rf $(STAGING_INSTALL_PREFIX)/share/immich/node_modules/$${pkg} $(STAGING_INSTALL_PREFIX)/share/immich/node_modules/$${d} 2>/dev/null ;; \
