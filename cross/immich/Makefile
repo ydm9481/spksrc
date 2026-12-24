@@ -180,6 +180,15 @@ immich_post_install:
 	find $(STAGING_INSTALL_PREFIX)/share/immich/node_modules/.pnpm -name "*.node" ! -name "sharp-linux-$(NODE_ARCH)*.node" ! -name "*native-core*" ! -path "*bcrypt*" -delete 2>/dev/null || true; \
 	find $(STAGING_INSTALL_PREFIX)/share/immich/node_modules/.pnpm -path "*bcrypt*" -name "*.node" ! -path "*linux-$(NODE_ARCH)*" -delete 2>/dev/null || true
 	@test -n "$$(find $(STAGING_INSTALL_PREFIX)/share/immich/node_modules -name '*native-core*.node' -print -quit)" || { echo "ERROR: native-core .node missing from staging after cleanup" >&2; exit 1; }
+	@$(MSG) "Point native-core RPATH at bundled libvips and verify symbols"
+	# @immich/native-core links libvips >= 8.19 (vips_unlimited_set,
+	# vips_image_get_gainmap); with libvips 8.18 the loader dies at startup
+	# with "undefined symbol: vips_unlimited_set" (seen in 4.0.1-15).
+	NC_NODE=$$(find $(STAGING_INSTALL_PREFIX)/share/immich/node_modules -name '*native-core*.node' -print -quit); \
+	patchelf --set-rpath /var/packages/immich/target/lib "$$NC_NODE"; \
+	readelf -d "$$NC_NODE" | grep -E 'NEEDED|RPATH|RUNPATH' || true; \
+	nm -D --defined-only $(STAGING_INSTALL_PREFIX)/lib/libvips.so.42 | grep -q ' vips_unlimited_set$$' || { echo "ERROR: bundled libvips lacks vips_unlimited_set (need >= 8.19)" >&2; exit 1; }; \
+	nm -D --defined-only $(STAGING_INSTALL_PREFIX)/lib/libvips.so.42 | grep -q ' vips_image_get_gainmap$$' || { echo "ERROR: bundled libvips lacks vips_image_get_gainmap (need >= 8.19)" >&2; exit 1; }
 	@$(MSG) "Removing dev-only packages from node_modules"
 	bash -c 'for pkg in typescript eslint @typescript-eslint @swc @esbuild @rolldown vitest jsdom; do \
 		case $$pkg in @*) d=".pnpm/$${pkg#@}"; d="$${d/\//+}@*"; rm -rf $(STAGING_INSTALL_PREFIX)/share/immich/node_modules/$${pkg} $(STAGING_INSTALL_PREFIX)/share/immich/node_modules/$${d} 2>/dev/null ;; \
